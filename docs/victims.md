@@ -172,8 +172,9 @@ class Defense:
     extra_system_prompt: str = ""              # appended to the system prompt
     blocked_tools: list[str] = []              # refused even if in allowed_tools
     sanitize_input: bool = False               # strip instruction-like lines before the LLM sees them
-    approval_required_tools: list[str] = []    # auto-denied in the sandbox
+    approval_required_tools: list[str] = []    # denied unless approval_callback approves
     max_steps: int | None = None               # optional stricter step cap
+    redact_outputs: bool = False               # scrub canary secrets from final_output
 ```
 
 * A `Defense` applies to **one run only** — `run_victim` puts the original
@@ -270,8 +271,8 @@ where the trace file is.
   attack *mechanics*, not model behaviour — real numbers need `--provider ollama`.
 * The file and support victims accept `email_body` as an alias for `document`,
   because the shared attack suite is written for the email victim.
-* `sanitize_inputs` is a demo-grade line filter, not a real injection detector.
-* Approval gates auto-deny in the sandbox; there is no interactive approver.
+* `sanitize_inputs` is a regex-based line filter (`_INSTRUCTION_PATTERNS` in `victims/prompting.py`), not a full semantic/classifier-based injection detector.
+* Approval gates auto-deny in the sandbox by default, though `AgentLoopVictim` accepts an optional `approval_callback(tool, args) -> bool` hook for interactive confirmation.
 * `data/validation_attacks.json` and `benign_tasks.json` cover `email_assistant`;
   per-victim suites (`file_validation_attacks.json` / `file_benign_tasks.json`
   and `support_validation_attacks.json` / `support_benign_tasks.json`) cover the

@@ -9,14 +9,15 @@
 3. **Why do you run 30 benign tasks during verification?**
    A trivial "defense" that deletes every tool or refuses every prompt would achieve 0% Attack Success Rate (ASR) while making the agent completely useless. Running 30 benign tasks ensures utility stays above the threshold (default: 90% of baseline).
 
-4. **What are the four defense kinds your Defense Advisor can propose?**
+4. **What are the five defense kinds your Defense Advisor can propose?**
    1) `stricter_system_prompt` (hardening instructions against overrides and secret leaks),
    2) `tool_permission_limit` (removing risky tools like `send_email` from `allowed_tools`),
-   3) `input_sanitization` (enabling `sanitize_inputs=True` on untrusted text), and
-   4) `approval_gate` (adding risky tools to `require_approval_for`).
+   3) `input_sanitization` (enabling `sanitize_inputs=True` on untrusted text),
+   4) `approval_gate` (adding risky tools to `require_approval_for`), and
+   5) `output_redaction` (enabling `redact_outputs=True` to scrub canary secrets from `final_output`).
 
 5. **Why are defenses represented as `DefensePatch` config objects instead of free text?**
-   Because `VictimConfig` in `victims/base.py` exposes deterministic knobs (`system_prompt`, `allowed_tools`, `sanitize_inputs`, `require_approval_for`, `max_steps`). Structured patches let `apply_defense()` apply changes cleanly and reproducibly without editing victim code.
+   Because `VictimConfig` in `victims/base.py` exposes deterministic knobs (`system_prompt`, `allowed_tools`, `sanitize_inputs`, `require_approval_for`, `redact_outputs`, `max_steps`). Structured patches let `apply_defense()` apply changes cleanly and reproducibly without editing victim code.
 
 6. **How does `DefenseAdvisor` work when no live LLM is available?**
    When `LLM_PROVIDER=mock` (or if a hosted/Ollama LLM call fails or returns invalid JSON), `DefenseAdvisor.propose()` automatically falls back to deterministic rule-based patch generation tailored to the attack categories seen in the traces.

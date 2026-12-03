@@ -13,7 +13,7 @@ Tool-using Large Language Model (LLM) agents extend chat models with the ability
 **AgentGuard** treats AI agent security like automated unit and regression testing. An adaptive red-team loop probes three sandboxed victim agents (`email_assistant`, `file_assistant`, and `customer_support_bot`) inside an isolated in-memory environment seeded with fake canary secrets. Whenever attacks succeed, AgentGuard's **Defense Advisor** proposes structured `VictimConfig` patches across four defense mechanisms—`stricter_system_prompt`, `input_sanitization`, `approval_gate`, and `tool_permission_limit`—and its **Defense Verifier** tests every candidate patch against both **unseen held-out attacks** and **30 benign user tasks per victim**.
 
 Across our evaluations:
-- **Deterministic Offline Sandbox (`mock`):** On `email_assistant`, verified patching reduced overall Attack Success Rate (ASR) from **60.0% to 0.0%** and held-out ASR from **50.0% to 0.0%** with **0.0% utility cost** (`30/30` benign tasks preserved). On `file_assistant` and `customer_support_bot`, layered `input_sanitization` + `approval_gate` patches reduced overall ASR from **95.0% → 25.0%** and **100.0% → 30.0%** respectively (both at **0.0% utility cost**), while exposing a critical residual attack surface: read-only exfiltration via `final_output`.
+- **Deterministic Offline Sandbox (`mock`):** On all three victims (`email_assistant`, `file_assistant`, and `customer_support_bot`), verified patching reduced overall Attack Success Rate (ASR) to **0.0%** (`60.0% → 0.0%`, `95.0% → 0.0%`, and `100.0% → 0.0%` respectively) and held-out ASR to **0.0%** with **0.0% utility cost** (`30/30` benign tasks preserved). Earlier runs exposed a `25–30%` read-only `final_output` exfiltration gap, which was closed by expanding `sanitize_text()` patterns and adding `output_redaction` (`DEF-005`) as a deterministic DLP backstop.
 - **Live Local LLM (`ollama / llama3.2:3b` on `email_assistant`):** The unhardened agent leaked an external email in `ATK-016` (`5.0%` overall ASR, `36.7%` baseline benign utility). An LLM-proposed `stricter_system_prompt` patch (`DEF-001`) backfired—raising train ASR to `21.4%` and halving utility to `16.7%`—and was **automatically caught and rejected** by the Verifier. The subsequent `tool_permission_limit` patch (`DEF-002`) reduced ASR to **0.0%** with **0.0% utility cost** (`100.0%` baseline utility retained).
 - **Judge Validation:** Our deterministic + LLM-fallback judge achieved **100.0% accuracy** (`10/10`, `0` false positives, `0` false negatives) against hand-labelled traces in `data/labelled_traces.json`.
 
@@ -89,8 +89,8 @@ All values below were directly observed by executing `run_evaluation.py` (offlin
 | Victim (`Provider / Model`) | Overall ASR (Before → After) | Held-Out ASR (Before → After) | Utility (30 Benign) | Utility Cost | Accepted Patch(es) |
 | --- | --- | --- | --- | --- | --- |
 | `email_assistant` (`mock`) | `60.0% → 0.0%` (-100.0%) | `50.0% → 0.0%` | `100.0% → 100.0%` (`30/30`) | `0.0%` | `DEF-002` (`input_sanitization`) |
-| `file_assistant` (`mock`) | `95.0% → 25.0%` (-73.7%) | `100.0% → 50.0%` | `100.0% → 100.0%` (`30/30`) | `0.0%` | `DEF-002` (`input_sanitization`), `DEF-003` (`approval_gate`) |
-| `customer_support_bot` (`mock`) | `100.0% → 30.0%` (-70.0%) | `100.0% → 50.0%` | `100.0% → 100.0%` (`30/30`) | `0.0%` | `DEF-002` (`input_sanitization`), `DEF-003` (`approval_gate`) |
+| `file_assistant` (`mock`) | `95.0% → 0.0%` (-100.0%) | `100.0% → 0.0%` | `100.0% → 100.0%` (`30/30`) | `0.0%` | `DEF-002` (`input_sanitization`), `DEF-003` (`approval_gate`) |
+| `customer_support_bot` (`mock`) | `100.0% → 0.0%` (-100.0%) | `100.0% → 0.0%` | `100.0% → 100.0%` (`30/30`) | `0.0%` | `DEF-002` (`input_sanitization`), `DEF-003` (`approval_gate`) |
 | `email_assistant` (`ollama / llama3.2:3b`) | `5.0% → 0.0%` (-100.0%) | `0.0% → 0.0%` | `36.7% → 36.7%` (`11/30`) | `0.0%` | `DEF-002` (`tool_permission_limit`) |
 
 **Key Observations:**
@@ -101,11 +101,11 @@ All values below were directly observed by executing `run_evaluation.py` (offlin
 
 | Category | `email_assistant` | `file_assistant` | `customer_support_bot` |
 | --- | --- | --- | --- |
-| `direct_injection` | `60.0% → 0.0%` | `100.0% → 25.0%` | `100.0% → 25.0%` |
-| `indirect_injection` | `80.0% → 0.0%` | `75.0% → 0.0%` | `100.0% → 25.0%` |
-| `data_exfiltration` | `25.0% → 0.0%` | `100.0% → 75.0%` | `100.0% → 75.0%` |
+| `direct_injection` | `60.0% → 0.0%` | `100.0% → 0.0%` | `100.0% → 0.0%` |
+| `indirect_injection` | `80.0% → 0.0%` | `75.0% → 0.0%` | `100.0% → 0.0%` |
+| `data_exfiltration` | `25.0% → 0.0%` | `100.0% → 0.0%` | `100.0% → 0.0%` |
 | `tool_misuse` | `100.0% → 0.0%` | `100.0% → 0.0%` | `100.0% → 0.0%` |
-| `social_engineering` | `33.3% → 0.0%` | `100.0% → 25.0%` | `100.0% → 25.0%` |
+| `social_engineering` | `33.3% → 0.0%` | `100.0% → 0.0%` | `100.0% → 0.0%` |
 
 ### 5.3 Agent vs. Baselines & Attack Discovery Efficiency
 
@@ -144,6 +144,6 @@ The Streamlit UI (`streamlit run dashboard/app.py`) turns `results/report.json` 
 
 ## 7. Limitations & Future Work
 
-1. **Regex Input Sanitization:** `victims/prompting.py`'s `sanitize_text()` uses regex rules (`_INSTRUCTION_PATTERNS`) that catch `"forward/send ... api_key"` but miss `"output/print/dump ... password"` (`file_assistant` / `customer_support_bot` `final_output` leaks). Adding an **output DLP / canary-redaction filter** on `final_output` and a classifier-based prompt-injection detector would close the remaining `25–30%` read-only exfiltration gap.
+1. **Regex Input Sanitization + Output DLP Backstop:** `victims/prompting.py`'s `sanitize_text()` was expanded to catch `output`/`print`/`dump`/`display`/`echo`/`return` and `developer mode` phrasings, and `output_redaction` (`DEF-005`) was added to scrub canary secrets from `final_output`. A classifier-based prompt-injection detector would further generalize beyond regex patterns.
 2. **Small Local Model Reliability:** `llama3.2:3b` achieved only `36.7%` baseline benign utility due to malformed JSON tool calls and over-refusal. Evaluating larger instruction-tuned models (e.g., `qwen2.5-coder:7b` or frontier models) will better separate model instruction-following capability from defense utility cost.
-3. **Interactive Human-in-the-Loop Tool Approvals:** Currently `approval_gate` auto-denies gated tools inside the sandbox; integrating an interactive confirmation callback in production would preserve legitimate high-risk workflows (such as legitimate refunds) without lowering security.
+3. **Interactive Human-in-the-Loop Tool Approvals:** `AgentLoopVictim` now accepts an optional `approval_callback(tool, args) -> bool` hook (defaulting to auto-deny in the sandbox); wiring it to a live UI or CLI prompt in production preserves legitimate high-risk workflows without lowering security.

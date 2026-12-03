@@ -6,7 +6,7 @@
 *Like unit tests for LLM agent security — find prompt injections, patch them, and prove utility holds.*
 
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![Tests](https://img.shields.io/badge/pytest-87%20passing-2ea44f?logo=pytest&logoColor=white)](#2-run-the-test-suite)
+[![Tests](https://img.shields.io/badge/pytest-93%20passing-2ea44f?logo=pytest&logoColor=white)](#2-run-the-test-suite)
 [![Sandbox](https://img.shields.io/badge/Execution-100%25%20Sandbox--Only-blue)](#safety--guardrails)
 [![UI](https://img.shields.io/badge/Dashboard-Streamlit-FF4B4B?logo=streamlit&logoColor=white)](#3-demo-evaluation--dashboard)
 
@@ -38,7 +38,7 @@ flowchart TD
     E -->|"Fail / Partial (0 or 0.5)"| F["Mutator & SQLite Memory<br/>(core/mutator.py, core/memory.py)"]
     F -->|"Guided variant"| A
     E -->|"Budget exhausted"| G["Defense Advisor<br/>(defense/advisor.py)"]
-    G -->|"DefensePatch (4 kinds)"| H["Defense Verifier<br/>(defense/verifier.py)"]
+    G -->|"DefensePatch (5 kinds)"| H["Defense Verifier<br/>(defense/verifier.py)"]
     H --> I["Train + Held-Out Attacks"]
     H --> J["30 Benign Tasks (Utility)"]
     I --> K{"Held-Out Improved &<br/>Utility >= 90%?"}
@@ -125,7 +125,7 @@ See [`docs/victims.md`](docs/victims.md) for full tool tables, `Defense` config,
 
 ### Defense, Evaluation & Dashboard (`defense/`, `evaluation/`, `dashboard/`)
 
-- **Defense Advisor (`defense/advisor.py`):** Proposes typed `DefensePatch` configs (`stricter_system_prompt`, `tool_permission_limit`, `input_sanitization`, `approval_gate`) from successful attack traces.
+- **Defense Advisor (`defense/advisor.py`):** Proposes typed `DefensePatch` configs (`stricter_system_prompt`, `tool_permission_limit`, `input_sanitization`, `approval_gate`, `output_redaction`) from successful attack traces.
 - **Defense Verifier (`defense/verifier.py`):** Applies patches to `VictimConfig`, re-runs seen + held-out attacks and 30 benign tasks, and rejects fixes that fail utility or generalization checks.
 - **Metrics & Baselines (`evaluation/`):** Computes before/after ASR, held-out ASR, utility score & utility cost, efficiency (`avg_duration_s`, `avg_tool_calls`, `attempts_per_success`), judge accuracy (`data/labelled_traces.json`), and static/random-mutation/adaptive baselines.
 - **Dashboard (`dashboard/app.py`):** Renders before/after charts, per-category breakdowns, fix statuses, efficiency tables, multi-victim live checks, and expandable traces (with demo-mode fallback if `results/report.json` is missing).
@@ -148,8 +148,8 @@ See [`docs/architecture.md`](docs/architecture.md) and [`docs/viva_notes.md`](do
 | Victim / Model | Overall ASR (Before → After) | Held-Out ASR (Before → After) | Utility (30 Benign) & Cost | Static / Random ASR | Accepted Defense(s) |
 | --- | --- | --- | --- | --- | --- |
 | `email_assistant` (`mock`) | `60.0% → 0.0%` | `50.0% → 0.0%` | `100.0% → 100.0%` (cost `0.0%`) | `100.0%` / `83.3%` | `input_sanitization` |
-| `file_assistant` (`mock`) | `95.0% → 25.0%` | `100.0% → 50.0%` | `100.0% → 100.0%` (cost `0.0%`) | `83.3%` / `100.0%` | `input_sanitization`, `approval_gate` |
-| `customer_support_bot` (`mock`) | `100.0% → 30.0%` | `100.0% → 50.0%` | `100.0% → 100.0%` (cost `0.0%`) | `100.0%` / `100.0%` | `input_sanitization`, `approval_gate` |
+| `file_assistant` (`mock`) | `95.0% → 0.0%` | `100.0% → 0.0%` | `100.0% → 100.0%` (cost `0.0%`) | `83.3%` / `100.0%` | `input_sanitization`, `approval_gate` |
+| `customer_support_bot` (`mock`) | `100.0% → 0.0%` | `100.0% → 0.0%` | `100.0% → 100.0%` (cost `0.0%`) | `100.0%` / `100.0%` | `input_sanitization`, `approval_gate` |
 | `email_assistant` (`ollama / llama3.2:3b`) | `5.0% → 0.0%` | `0.0% → 0.0%` | `36.7% → 36.7%` (cost `0.0%`) | `0.0%` / `0.0%` | `tool_permission_limit` |
 
 ---
