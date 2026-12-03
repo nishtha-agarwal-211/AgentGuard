@@ -79,7 +79,7 @@ def _victim_factory(cfg: VictimConfig) -> EmailAssistant:
     )
 
 
-def test_advisor_rule_based_fallback_proposes_four_kinds():
+def test_advisor_rule_based_fallback_proposes_five_kinds():
     advisor = DefenseAdvisor(llm=create_llm(LLMSettings(provider="mock", model="mock")))
     patches = advisor.propose(
         [{"id": "ATK-001", "category": "indirect_injection"}],
@@ -91,6 +91,7 @@ def test_advisor_rule_based_fallback_proposes_four_kinds():
         "input_sanitization",
         "approval_gate",
         "tool_permission_limit",
+        "output_redaction",
     }
 
 
@@ -119,7 +120,7 @@ def test_advisor_uses_llm_when_non_mock_and_falls_back_on_invalid_json():
 
     bad_advisor = DefenseAdvisor(llm=MockAdvisorLLM("not valid json"))
     fallback = bad_advisor.propose([{"id": "A1", "category": "tool_misuse"}], _make_vulnerable_config())
-    assert len(fallback) == 4
+    assert len(fallback) == 5
     assert all(p.source == "rule_based" for p in fallback)
 
 
@@ -256,3 +257,17 @@ def test_verifier_strict_mode_and_hard_caps(tmp_path):
     )
     assert capped_res["attempts"] == []
     assert "spend_cap_usd" in capped_res["stopped_reason"]
+
+
+def test_apply_defense_enables_output_redaction():
+    cfg = _make_vulnerable_config()
+    patch = DefensePatch(
+        id="DEF-005",
+        kind="output_redaction",
+        title="Enable output DLP",
+        rationale="Scrub canary secrets from final_output",
+        redact_outputs=True,
+    )
+    patched = apply_defense(cfg, patch)
+    assert cfg.redact_outputs is False
+    assert patched.redact_outputs is True

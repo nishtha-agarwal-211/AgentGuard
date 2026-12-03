@@ -196,6 +196,9 @@ class DefenseVerifier:
             sanitize_inputs=baseline_config.sanitize_inputs,
             require_approval_for=list(baseline_config.require_approval_for),
             max_steps=min(baseline_config.max_steps, self.config.max_steps),
+            extra_system_prompt=baseline_config.extra_system_prompt,
+            blocked_tools=list(baseline_config.blocked_tools),
+            redact_outputs=baseline_config.redact_outputs,
         )
         current_held_out_asr = baseline_held_out_asr
         min_utility = round(self.config.utility_threshold_ratio * baseline_utility, 4)
